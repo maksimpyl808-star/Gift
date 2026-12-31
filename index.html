@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>С Новым годом, любимая моя!</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 50%, #1d0613 0%, #070208 80%, #020103 100%);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .message {
+      position: relative;
+      z-index: 2;
+      margin-top: 13vh;
+      text-align: center;
+      padding: 0 20px;
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+      transition: opacity 3.2s cubic-bezier(0.22, 1, 0.36, 1), transform 3.2s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .message.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .message h1 {
+      font-family: 'Great Vibes', cursive;
+      font-size: clamp(44px, 11vw, 68px);
+      font-weight: 400;
+      line-height: 1.18;
+      background: linear-gradient(135deg, #ffffff 0%, #ffa8c2 55%, #ffd996 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 18px rgba(255, 70, 125, 0.45));
+    }
+  </style>
+</head>
+<body>
+
+<div class="message" id="msg">
+  <h1>С Новым годом,<br>любимая моя!</h1>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('msg');
+
+  let width, height, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const snow = Array.from({ length: 42 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: Math.random() * 1.7 + 0.5,
+    speedY: Math.random() * 22 + 10,
+    drift: Math.random() * Math.PI * 2,
+    alpha: Math.random() * 0.45 + 0.15
+  }));
+
+  setTimeout(() => {
+    msg.classList.add('visible');
+  }, 1500);
+
+  let bloom = 0;
+  let targetBloom = 1;
+  let rotation = 0;
+  let tapTime = 0;
+  let lastTime = performance.now();
+
+  canvas.addEventListener('pointerdown', () => tapTime = Date.now());
+  canvas.addEventListener('pointerup', () => {
+    if (Date.now() - tapTime < 220) {
+      targetBloom = targetBloom > 0.5 ? 0.18 : 1;
+    }
+  });
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function drawPetal(cx, cy, angle, length, widthPetal, hue, alphaFill, alphaStroke) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(
+      -widthPetal * 0.72, -length * 0.35,
+      -widthPetal * 0.52, -length * 0.88,
+      0, -length
+    );
+    ctx.bezierCurveTo(
+      widthPetal * 0.52, -length * 0.88,
+      widthPetal * 0.72, -length * 0.35,
+      0, 0
+    );
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, 0, 0, -length);
+    grad.addColorStop(0, `hsla(${hue - 8}, 85%, 24%, ${alphaFill})`);
+    grad.addColorStop(0.6, `hsla(${hue}, 88%, 50%, ${alphaFill * 0.85})`);
+    grad.addColorStop(1, `hsla(${hue + 18}, 95%, 74%, ${alphaFill})`);
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = `hsla(${hue + 20}, 100%, 82%, ${alphaStroke})`;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function render(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    snow.forEach(p => {
+      p.y += p.speedY * dt;
+      p.drift += dt * 1.2;
+      const xPos = p.x + Math.sin(p.drift) * 12;
+      if (p.y > height + 5) {
+        p.y = -5;
+        p.x = Math.random() * width;
+      }
+      ctx.beginPath();
+      ctx.arc(xPos, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 240, 245, ${p.alpha})`;
+      ctx.fill();
+    });
+
+    const speed = targetBloom > bloom ? 0.55 : 0.85;
+    bloom += (targetBloom - bloom) * (1 - Math.exp(-speed * dt * 2.2));
+    rotation += 0.14 * dt;
+
+    const breathe = 1 + Math.sin(now * 0.0016) * 0.025 * bloom;
+
+    const baseScale = (Math.min(width, height) / 420) * breathe;
+    const cx = width / 2;
+    const cy = height * 0.62;
+
+    const bgGlow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 165 * baseScale);
+    bgGlow.addColorStop(0, "rgba(255, 55, 120, 0.22)");
+    bgGlow.addColorStop(1, "rgba(255, 55, 120, 0)");
+    ctx.fillStyle = bgGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 165 * baseScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    const layers = [
+      { count: 8, maxLen: 145, maxW: 78, hue: 344, offset: 0.0,  delay: 0.0  },
+      { count: 6, maxLen: 108, maxW: 60, hue: 355, offset: 0.52, delay: 0.14 },
+      { count: 5, maxLen: 68,  maxW: 40, hue: 16,  offset: 1.05, delay: 0.28 }
+    ];
+
+    layers.forEach((layer, idx) => {
+      const raw = Math.max(0, Math.min(1, (bloom - layer.delay) / (1 - layer.delay)));
+      const localBloom = 0.18 + 0.82 * easeInOutCubic(raw);
+      const len = layer.maxLen * baseScale * (0.3 + 0.7 * localBloom);
+      const w = layer.maxW * baseScale * (0.3 + 0.7 * localBloom);
+      const dir = idx % 2 === 0 ? 1 : -1;
+
+      for (let i = 0; i < layer.count; i++) {
+        const angle = (i / layer.count) * Math.PI * 2 + rotation * dir + layer.offset;
+        drawPetal(cx, cy, angle, len, w, layer.hue, 0.32, 0.65);
+      }
+    });
+
+    const core = ctx.createRadialGradient(cx, cy, 1, cx, cy, 18 * baseScale);
+    core.addColorStop(0, "rgba(255, 248, 215, 0.95)");
+    core.addColorStop(0.5, "rgba(255, 150, 130, 0.5)");
+    core.addColorStop(1, "rgba(255, 50, 100, 0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18 * baseScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>
