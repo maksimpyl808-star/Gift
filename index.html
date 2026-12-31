@@ -10,7 +10,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at 50% 45%, #1c0824 0%, #07030e 75%, #010104 100%);
+      background: radial-gradient(circle at 50% 45%, #23091c 0%, #0a030f 75%, #020105 100%);
       overflow: hidden;
       height: 100vh;
       width: 100vw;
@@ -32,28 +32,28 @@
     .message {
       position: relative;
       z-index: 2;
-      margin-top: 11vh;
+      margin-top: 10vh;
       text-align: center;
       padding: 0 20px;
       opacity: 0;
-      transform: translateY(18px) scale(0.96);
-      transition: opacity 2.8s cubic-bezier(0.22, 1, 0.36, 1), transform 2.8s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateY(16px);
+      transition: opacity 2.4s ease, transform 2.4s ease;
       pointer-events: none;
     }
     .message.visible {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translateY(0);
     }
     .message h1 {
       font-family: 'Great Vibes', 'Snell Roundhand', cursive, serif;
       font-style: italic;
-      font-size: clamp(46px, 11.5vw, 72px);
+      font-size: clamp(44px, 11vw, 68px);
       font-weight: 400;
-      line-height: 1.15;
-      background: linear-gradient(135deg, #ffffff 0%, #ffe0a3 45%, #ff85b3 100%);
+      line-height: 1.16;
+      background: linear-gradient(135deg, #ffffff 0%, #ffe0a3 48%, #ff94b8 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 0 22px rgba(255, 190, 110, 0.55));
+      filter: drop-shadow(0 0 20px rgba(255, 180, 110, 0.5));
     }
   </style>
 </head>
@@ -82,7 +82,9 @@
   window.addEventListener('resize', resize);
   resize();
 
-  const sparks = Array.from({ length: 65 }, (_, i) => ({
+  setTimeout(() => msg.classList.add('visible'), 900);
+
+  const sparks = Array.from({ length: 55 }, (_, i) => ({
     x: Math.random() * width,
     y: Math.random() * height,
     r: Math.random() * 2 + 0.6,
@@ -91,20 +93,19 @@
     gold: i % 2 === 0
   }));
 
-  setTimeout(() => msg.classList.add('visible'), 1200);
-
-  // Сердечки и светящийся шлейф за пальцем
   const hearts = [];
   const trail = [];
+  let isDragging = false;
+  let tapTime = 0;
 
   function spawnHearts(x, y) {
     for (let i = 0; i < 6; i++) {
       hearts.push({
-        x: x + (Math.random() - 0.5) * 36,
+        x: x + (Math.random() - 0.5) * 40,
         y: y,
         vx: (Math.random() - 0.5) * 45,
-        vy: -(Math.random() * 65 + 45),
-        size: Math.random() * 9 + 10,
+        vy: -(Math.random() * 60 + 40),
+        size: Math.random() * 10 + 10,
         alpha: 1
       });
     }
@@ -117,9 +118,100 @@
       vx: (Math.random() - 0.5) * 18,
       vy: -(Math.random() * 20 + 8),
       r: Math.random() * 3.5 + 2,
-      isHeart: Math.random() > 0.68,
+      isHeart: Math.random() > 0.65,
       alpha: 1
     });
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    isDragging = true;
+    tapTime = Date.now();
+    addTrailPoint(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointermove', e => {
+    if (!isDragging) return;
+    addTrailPoint(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', e => {
+    isDragging = false;
+    if (Date.now() - tapTime < 240) {
+      spawnHearts(e.clientX, e.clientY);
+    }
+  });
+
+  function drawRose(x, y, radius, mainColor, lightColor, darkColor) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.shadowColor = "rgba(10, 0, 15, 0.45)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
+
+    const outerPetals = 7;
+    for (let i = 0; i < outerPetals; i++) {
+      const a = (i / outerPetals) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.arc(0, -radius * 0.48, radius * 0.56, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(0, -radius * 0.4, 2, 0, -radius * 0.55, radius * 0.65);
+      grad.addColorStop(0, darkColor);
+      grad.addColorStop(0.65, mainColor);
+      grad.addColorStop(1, lightColor);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = "rgba(255, 220, 230, 0.25)";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    const midPetals = 5;
+    for (let i = 0; i < midPetals; i++) {
+      const a = (i / midPetals) * Math.PI * 2 + 0.45;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.arc(0, -radius * 0.26, radius * 0.40, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(0, -radius * 0.18, 1, 0, -radius * 0.32, radius * 0.46);
+      grad.addColorStop(0, darkColor);
+      grad.addColorStop(0.7, mainColor);
+      grad.addColorStop(1, lightColor);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Мягкий центр бутона
+    const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, radius * 0.30);
+    coreGrad.addColorStop(0, darkColor);
+    coreGrad.addColorStop(0.7, mainColor);
+    coreGrad.addColorStop(1, lightColor);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
+    ctx.fillStyle = coreGrad;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawLeaf(x, y, angle, len) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-len * 0.45, -len * 0.5, 0, -len);
+    ctx.quadraticCurveTo(len * 0.45, -len * 0.5, 0, 0);
+    const grad = ctx.createLinearGradient(0, 0, 0, -len);
+    grad.addColorStop(0, "#0b2e23");
+    grad.addColorStop(1, "#1e6b52");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawHeart(x, y, size, alpha) {
@@ -135,58 +227,7 @@
     ctx.restore();
   }
 
-  let bloom = 0;
-  let rotY = 0;
-  let rotX = 0.56;
-  let isDragging = false;
-  let lastX = 0, lastY = 0, tapTime = 0;
-
-  canvas.addEventListener('pointerdown', e => {
-    isDragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    tapTime = Date.now();
-    addTrailPoint(e.clientX, e.clientY);
-  });
-  window.addEventListener('pointermove', e => {
-    if (!isDragging) return;
-    rotY += (e.clientX - lastX) * 0.008;
-    rotX += (e.clientY - lastY) * 0.008;
-    rotX = Math.max(0.28, Math.min(1.15, rotX));
-    lastX = e.clientX;
-    lastY = e.clientY;
-    addTrailPoint(e.clientX, e.clientY);
-  });
-  window.addEventListener('pointerup', e => {
-    isDragging = false;
-    if (Date.now() - tapTime < 240) {
-      spawnHearts(e.clientX, e.clientY);
-    }
-  });
-
-  function easeOutQuart(t) {
-    return 1 - Math.pow(1 - t, 4);
-  }
-
-  function project(x, y, z, cx, cy) {
-    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-    let y1 = y * cosX - z * sinX;
-    let z1 = y * sinX + z * cosX;
-
-    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-    let x2 = x * cosY + z1 * sinY;
-    let z2 = -x * sinY + z1 * cosY;
-
-    const fov = 580;
-    const scale = fov / (fov + z2 + 280);
-    return {
-      x: cx + x2 * scale,
-      y: cy + y1 * scale,
-      z: z2,
-      scale
-    };
-  }
-
+  let appear = 0;
   let lastTime = performance.now();
 
   function render(now) {
@@ -195,123 +236,156 @@
 
     ctx.clearRect(0, 0, width, height);
 
-    const cx = width / 2;
-    const cy = height * 0.63;
-    const breathe = 1 + Math.sin(now * 0.0015) * 0.02 * bloom;
-    const scaleBase = (Math.min(width, height) / 410) * breathe;
-
-    const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 205 * scaleBase);
-    aura.addColorStop(0, "rgba(255, 180, 110, 0.24)");
-    aura.addColorStop(0.5, "rgba(210, 45, 120, 0.14)");
-    aura.addColorStop(1, "rgba(20, 10, 40, 0)");
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, width, height);
+    appear += (1 - appear) * (1 - Math.exp(-1.6 * dt));
+    const sway = Math.sin(now * 0.0014) * 0.022;
 
     sparks.forEach(s => {
       s.y += s.vy * dt;
-      s.phase += dt * 1.5;
+      s.phase += dt * 1.4;
       if (s.y > height + 10) { s.y = -10; s.x = Math.random() * width; }
-      const sx = s.x + Math.sin(s.phase) * 14;
-      const alpha = 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(s.phase * 1.4));
-
+      const sx = s.x + Math.sin(s.phase) * 12;
+      const alpha = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(s.phase));
       ctx.beginPath();
       ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
-      ctx.fillStyle = s.gold
-        ? `rgba(255, 220, 130, ${alpha})`
-        : `rgba(215, 240, 255, ${alpha})`;
+      ctx.fillStyle = s.gold ? `rgba(255, 220, 130, ${alpha})` : `rgba(220, 240, 255, ${alpha})`;
       ctx.fill();
     });
 
-    bloom += (1 - bloom) * (1 - Math.exp(-0.55 * dt * 2.2));
-    if (!isDragging) rotY += 0.16 * dt;
+    const scale = Math.min(width, height) / 410;
+    const cx = width / 2;
+    const cy = height * 0.66 + (1 - appear) * 45;
 
-    const b = easeOutQuart(bloom);
+    const glow = ctx.createRadialGradient(cx, cy - 30 * scale, 10, cx, cy - 30 * scale, 195 * scale);
+    glow.addColorStop(0, "rgba(255, 175, 110, 0.22)");
+    glow.addColorStop(0.6, "rgba(210, 45, 115, 0.12)");
+    glow.addColorStop(1, "rgba(20, 10, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
 
-    const tiers = [
-      { count: 5,  len: 78,  w: 56,  tilt: 0.34, colorBase: "#5c0a28", colorMid: "#c92a63", colorTip: "#ffd8a8" },
-      { count: 7,  len: 116, w: 80,  tilt: 0.62, colorBase: "#4a0822", colorMid: "#b82058", colorTip: "#ff9ebb" },
-      { count: 9,  len: 152, w: 102, tilt: 0.90, colorBase: "#3b061c", colorMid: "#9e194b", colorTip: "#ffc299" },
-      { count: 11, len: 182, w: 118, tilt: 1.18, colorBase: "#2b0414", colorMid: "#82123d", colorTip: "#ff8fb1" }
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, appear * 1.2);
+    ctx.translate(cx, cy + 95 * scale);
+    ctx.rotate(sway);
+    ctx.translate(-cx, -(cy + 95 * scale));
+
+    // Задняя часть упаковки букета
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 105 * scale);
+    ctx.lineTo(cx - 125 * scale, cy - 75 * scale);
+    ctx.quadraticCurveTo(cx, cy - 125 * scale, cx + 125 * scale, cy - 75 * scale);
+    ctx.closePath();
+    const backPaper = ctx.createLinearGradient(cx, cy - 110 * scale, cx, cy + 105 * scale);
+    backPaper.addColorStop(0, "#5e1936");
+    backPaper.addColorStop(1, "#2b0918");
+    ctx.fillStyle = backPaper;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(255, 215, 175, 0.4)";
+    ctx.stroke();
+
+    // Листья
+    const leafCoords = [
+      [-92, -55, -0.85, 58], [92, -55, 0.85, 58],
+      [-75, -88, -0.5, 54],  [75, -88, 0.5, 54],
+      [-35, -105, -0.2, 52], [35, -105, 0.2, 52],
+      [-98, -15, -1.15, 50], [98, -15, 1.15, 50]
+    ];
+    leafCoords.forEach(([lx, ly, ang, l]) => {
+      drawLeaf(cx + lx * scale, cy + ly * scale, ang, l * scale);
+    });
+
+    // Шапка из 13 бархатных роз
+    const palettes = [
+      ["#d6336c", "#ff9ebb", "#6e0d31"],
+      ["#e64980", "#ffc2d1", "#80113a"],
+      ["#c2255c", "#ffd8a8", "#590926"]
     ];
 
-    for (let tIdx = tiers.length - 1; tIdx >= 0; tIdx--) {
-      const tier = tiers[tIdx];
-      const L = tier.len * scaleBase * (0.35 + 0.65 * b);
-      const W = tier.w * scaleBase * (0.35 + 0.65 * b);
-      const tilt = 0.15 + (tier.tilt - 0.15) * b;
+    const roses = [
+      [-48, -76, 26, 1], [0, -84, 28, 0], [48, -76, 26, 2],
+      [-74, -42, 27, 2], [-28, -50, 29, 0], [28, -50, 29, 1], [74, -42, 27, 0],
+      [-56, -12, 26, 1], [-18, -18, 28, 2], [18, -18, 28, 0], [56, -12, 26, 2],
+      [-36, -32, 26, 1], [36, -32, 26, 2]
+    ];
 
-      const tierPetals = [];
+    roses.forEach(([rx, ry, r, pIdx]) => {
+      const [main, light, dark] = palettes[pIdx];
+      drawRose(cx + rx * scale, cy + ry * scale, r * scale, main, light, dark);
+    });
 
-      for (let i = 0; i < tier.count; i++) {
-        const phi = (i / tier.count) * Math.PI * 2 + tIdx * 0.48;
-        const steps = 16;
-        const left = [];
-        const right = [];
-
-        for (let s = 0; s <= steps; s++) {
-          const u = s / steps;
-          const r = L * u;
-          const roundedProfile = Math.sin(Math.pow(u, 0.52) * Math.PI) * (0.65 + 0.45 * Math.sin(u * Math.PI * 0.5));
-          const halfW = W * 0.5 * roundedProfile;
-
-          const cup = Math.sin(u * Math.PI) * 22 * scaleBase * (1 - b * 0.35);
-          const y = -r * Math.cos(tilt) - cup;
-          const horiz = r * Math.sin(tilt);
-
-          const x0 = horiz * Math.cos(phi);
-          const z0 = horiz * Math.sin(phi);
-
-          const px = -Math.sin(phi) * halfW;
-          const pz = Math.cos(phi) * halfW;
-          const py = -roundedProfile * 8 * scaleBase;
-
-          left.push(project(x0 + px, y + py, z0 + pz, cx, cy));
-          right.push(project(x0 - px, y + py, z0 - pz, cx, cy));
-        }
-
-        const tipZ = left[left.length - 1].z;
-        tierPetals.push({ left, right, tipZ });
-      }
-
-      tierPetals.sort((a, b) => b.tipZ - a.tipZ);
-
-      tierPetals.forEach(({ left, right }) => {
-        ctx.beginPath();
-        ctx.moveTo(left[0].x, left[0].y);
-        for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
-        for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
-        ctx.closePath();
-
-        const base = left[0];
-        const tip = left[left.length - 1];
-        const grad = ctx.createLinearGradient(base.x, base.y, tip.x, tip.y);
-        grad.addColorStop(0, tier.colorBase);
-        grad.addColorStop(0.58, tier.colorMid);
-        grad.addColorStop(1, tier.colorTip);
-
-        ctx.shadowColor = "rgba(8, 0, 14, 0.6)";
-        ctx.shadowBlur = 10;
-        ctx.fillStyle = grad;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        ctx.lineWidth = 1.15;
-        ctx.strokeStyle = "rgba(255, 225, 195, 0.52)";
-        ctx.stroke();
-      });
-    }
-
-    const center = project(0, -14 * scaleBase, 0, cx, cy);
-    const core = ctx.createRadialGradient(center.x, center.y, 1, center.x, center.y, 24 * scaleBase);
-    core.addColorStop(0, "rgba(255, 250, 210, 1)");
-    core.addColorStop(0.45, "rgba(255, 190, 110, 0.85)");
-    core.addColorStop(1, "rgba(200, 40, 90, 0)");
-    ctx.fillStyle = core;
+    // Передние створки упаковки
     ctx.beginPath();
-    ctx.arc(center.x, center.y, 24 * scaleBase, 0, Math.PI * 2);
+    ctx.moveTo(cx, cy + 105 * scale);
+    ctx.lineTo(cx - 112 * scale, cy - 28 * scale);
+    ctx.quadraticCurveTo(cx - 35 * scale, cy + 18 * scale, cx + 15 * scale, cy + 48 * scale);
+    ctx.closePath();
+    const leftWrap = ctx.createLinearGradient(cx - 100 * scale, cy, cx, cy + 90 * scale);
+    leftWrap.addColorStop(0, "#7d2248");
+    leftWrap.addColorStop(1, "#380c1f");
+    ctx.fillStyle = leftWrap;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 220, 185, 0.45)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 105 * scale);
+    ctx.lineTo(cx + 112 * scale, cy - 28 * scale);
+    ctx.quadraticCurveTo(cx + 35 * scale, cy + 18 * scale, cx - 15 * scale, cy + 48 * scale);
+    ctx.closePath();
+    const rightWrap = ctx.createLinearGradient(cx + 100 * scale, cy, cx, cy + 90 * scale);
+    rightWrap.addColorStop(0, "#6b1b3d");
+    rightWrap.addColorStop(1, "#2b0817");
+    ctx.fillStyle = rightWrap;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 220, 185, 0.45)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 52 * scale);
+    ctx.lineTo(cx - 26 * scale, cy + 132 * scale);
+    ctx.quadraticCurveTo(cx, cy + 140 * scale, cx + 26 * scale, cy + 132 * scale);
+    ctx.closePath();
+    ctx.fillStyle = "#451027";
     ctx.fill();
 
-    // Светящийся след за пальцем (линия + искорки + сердечки)
+    // Атласный бант
+    const bowY = cy + 54 * scale;
+    ctx.fillStyle = "#f5c27a";
+    ctx.strokeStyle = "#fff0d4";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, bowY);
+    ctx.quadraticCurveTo(cx - 22 * scale, bowY + 35 * scale, cx - 32 * scale, bowY + 62 * scale);
+    ctx.lineTo(cx - 20 * scale, bowY + 58 * scale);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, bowY);
+    ctx.quadraticCurveTo(cx + 22 * scale, bowY + 35 * scale, cx + 32 * scale, bowY + 62 * scale);
+    ctx.lineTo(cx + 20 * scale, bowY + 58 * scale);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(cx - 18 * scale, bowY - 2 * scale, 18 * scale, 9 * scale, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(cx + 18 * scale, bowY - 2 * scale, 18 * scale, 9 * scale, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, bowY, 6.5 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffe2b0";
+    ctx.fill();
+
+    ctx.restore();
+
+    // Светящийся след за пальцем
     if (trail.length > 1) {
       for (let i = 1; i < trail.length; i++) {
         const p0 = trail[i - 1];
@@ -346,7 +420,7 @@
       }
     }
 
-    // Взлетающие сердечки при касании
+    // Взлетающие сердечки при нажатии
     for (let i = hearts.length - 1; i >= 0; i--) {
       const h = hearts[i];
       h.x += h.vx * dt;
