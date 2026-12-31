@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>С Новым годом, любимая моя!</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 45%, #1c0824 0%, #07030e 75%, #010104 100%);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .message {
+      position: relative;
+      z-index: 2;
+      margin-top: 12vh;
+      text-align: center;
+      padding: 0 20px;
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+      transition: opacity 3s cubic-bezier(0.22, 1, 0.36, 1), transform 3s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .message.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .message h1 {
+      font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive, serif;
+      font-style: italic;
+      font-size: clamp(44px, 11vw, 68px);
+      font-weight: 400;
+      line-height: 1.18;
+      background: linear-gradient(135deg, #ffffff 0%, #ffe0a3 48%, #ff94b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 20px rgba(255, 180, 110, 0.5));
+    }
+  </style>
+</head>
+<body>
+
+<div class="message" id="msg">
+  <h1>С Новым годом,<br>любимая моя!</h1>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('msg');
+
+  let width, height, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const sparks = Array.from({ length: 65 }, (_, i) => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: Math.random() * 2 + 0.6,
+    vy: Math.random() * 16 + 6,
+    phase: Math.random() * Math.PI * 2,
+    gold: i % 2 === 0
+  }));
+
+  setTimeout(() => msg.classList.add('visible'), 1300);
+
+  let bloom = 0;
+  let targetBloom = 1;
+  let rotation = 0;
+  let tapTime = 0;
+  let lastTime = performance.now();
+
+  canvas.addEventListener('pointerdown', () => tapTime = Date.now());
+  canvas.addEventListener('pointerup', () => {
+    if (Date.now() - tapTime < 220) {
+      targetBloom = targetBloom > 0.5 ? 0.16 : 1;
+    }
+  });
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  // Рисуем один бархатный круглый лепесток без резких углов и мерцаний
+  function drawRoundPetal(cx, cy, angle, length, widthPetal, colorBase, colorMid, colorTip) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    // Плавные широкие бока и мягкий округлый верхний край
+    ctx.bezierCurveTo(
+      -widthPetal * 0.68, -length * 0.25,
+      -widthPetal * 0.78, -length * 0.88,
+      0, -length
+    );
+    ctx.bezierCurveTo(
+      widthPetal * 0.78, -length * 0.88,
+      widthPetal * 0.68, -length * 0.25,
+      0, 0
+    );
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, 0, 0, -length);
+    grad.addColorStop(0, colorBase);
+    grad.addColorStop(0.62, colorMid);
+    grad.addColorStop(1, colorTip);
+
+    // Мягкая тень между слоями для реального 3D-объема без "прыжков"
+    ctx.shadowColor = "rgba(8, 0, 14, 0.65)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    // Нежная золотисто-розовая кромка по краю лепестка
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = "rgba(255, 225, 200, 0.45)";
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function render(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const cx = width / 2;
+    const cy = height * 0.63;
+    const breathe = 1 + Math.sin(now * 0.0015) * 0.02 * bloom;
+    const scaleBase = (Math.min(width, height) / 410) * breathe;
+
+    // Теплое сияние позади бутона
+    const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 205 * scaleBase);
+    aura.addColorStop(0, "rgba(255, 185, 110, 0.24)");
+    aura.addColorStop(0.55, "rgba(200, 40, 115, 0.14)");
+    aura.addColorStop(1, "rgba(20, 10, 40, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, width, height);
+
+    // Новогодние огоньки и снег
+    sparks.forEach(s => {
+      s.y += s.vy * dt;
+      s.phase += dt * 1.5;
+      if (s.y > height + 10) { s.y = -10; s.x = Math.random() * width; }
+      const sx = s.x + Math.sin(s.phase) * 14;
+      const alpha = 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(s.phase * 1.4));
+
+      ctx.beginPath();
+      ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = s.gold
+        ? `rgba(255, 220, 130, ${alpha})`
+        : `rgba(215, 240, 255, ${alpha})`;
+      ctx.fill();
+    });
+
+    const speed = targetBloom > bloom ? 0.5 : 0.85;
+    bloom += (targetBloom - bloom) * (1 - Math.exp(-speed * dt * 2.2));
+    rotation += 0.11 * dt;
+
+    // Фиксированные ярусы от внешних к внутренним — никакого мерцания и перескоков!
+    const layers = [
+      { count: 10, maxLen: 162, maxW: 112, delay: 0.00, offset: 0.0,  base: "#360519", mid: "#8f1544", tip: "#f582a7" },
+      { count: 8,  maxLen: 132, maxW: 94,  delay: 0.10, offset: 0.32, base: "#470721", mid: "#ad1d54", tip: "#ffb3c6" },
+      { count: 7,  maxLen: 102, maxW: 74,  delay: 0.20, offset: 0.65, base: "#590a29", mid: "#c72865", tip: "#ffd1a9" },
+      { count: 5,  maxLen: 70,  maxW: 52,  delay: 0.30, offset: 0.98, base: "#6b0d32", mid: "#db3776", tip: "#ffe5b8" }
+    ];
+
+    layers.forEach((layer, idx) => {
+      const raw = Math.max(0, Math.min(1, (bloom - layer.delay) / (1 - layer.delay)));
+      const localBloom = 0.18 + 0.82 * easeInOutCubic(raw);
+      const len = layer.maxLen * scaleBase * (0.32 + 0.68 * localBloom);
+      const w = layer.maxW * scaleBase * (0.32 + 0.68 * localBloom);
+      const dir = idx % 2 === 0 ? 1 : -1;
+
+      for (let i = 0; i < layer.count; i++) {
+        const angle = (i / layer.count) * Math.PI * 2 + rotation * dir + layer.offset;
+        drawRoundPetal(cx, cy, angle, len, w, layer.base, layer.mid, layer.tip);
+      }
+    });
+
+    // Теплая золотая сердцевина
+    const core = ctx.createRadialGradient(cx, cy, 1, cx, cy, 24 * scaleBase);
+    core.addColorStop(0, "rgba(255, 252, 220, 1)");
+    core.addColorStop(0.45, "rgba(255, 195, 115, 0.85)");
+    core.addColorStop(1, "rgba(200, 40, 90, 0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24 * scaleBase, 0, Math.PI * 2);
+    ctx.fill();
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>
