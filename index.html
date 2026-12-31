@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>С Новым годом, любимая моя!</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 45%, #1c0824 0%, #07030e 75%, #010104 100%);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .message {
+      position: relative;
+      z-index: 2;
+      margin-top: 11vh;
+      text-align: center;
+      padding: 0 20px;
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+      transition: opacity 2.8s cubic-bezier(0.22, 1, 0.36, 1), transform 2.8s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .message.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .message h1 {
+      font-family: 'Great Vibes', 'Snell Roundhand', cursive, serif;
+      font-style: italic;
+      font-size: clamp(46px, 11.5vw, 72px);
+      font-weight: 400;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 0%, #ffe0a3 45%, #ff85b3 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 22px rgba(255, 190, 110, 0.55));
+    }
+  </style>
+</head>
+<body>
+
+<div class="message" id="msg">
+  <h1>С Новым годом,<br>любимая моя!</h1>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('msg');
+
+  let width, height, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const sparks = Array.from({ length: 65 }, (_, i) => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: Math.random() * 2 + 0.6,
+    vy: Math.random() * 16 + 6,
+    phase: Math.random() * Math.PI * 2,
+    gold: i % 2 === 0
+  }));
+
+  setTimeout(() => msg.classList.add('visible'), 1200);
+
+  // Сердечки и светящийся шлейф за пальцем
+  const hearts = [];
+  const trail = [];
+
+  function spawnHearts(x, y) {
+    for (let i = 0; i < 6; i++) {
+      hearts.push({
+        x: x + (Math.random() - 0.5) * 36,
+        y: y,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -(Math.random() * 65 + 45),
+        size: Math.random() * 9 + 10,
+        alpha: 1
+      });
+    }
+  }
+
+  function addTrailPoint(x, y) {
+    trail.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(Math.random() * 20 + 8),
+      r: Math.random() * 3.5 + 2,
+      isHeart: Math.random() > 0.68,
+      alpha: 1
+    });
+  }
+
+  function drawHeart(x, y, size, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size / 20, size / 20);
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.bezierCurveTo(-10, -4, -18, 6, 0, 18);
+    ctx.bezierCurveTo(18, 6, 10, -4, 0, 6);
+    ctx.fillStyle = `rgba(255, 115, 165, ${alpha})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  let bloom = 0;
+  let rotY = 0;
+  let rotX = 0.56;
+  let isDragging = false;
+  let lastX = 0, lastY = 0, tapTime = 0;
+
+  canvas.addEventListener('pointerdown', e => {
+    isDragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    tapTime = Date.now();
+    addTrailPoint(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointermove', e => {
+    if (!isDragging) return;
+    rotY += (e.clientX - lastX) * 0.008;
+    rotX += (e.clientY - lastY) * 0.008;
+    rotX = Math.max(0.28, Math.min(1.15, rotX));
+    lastX = e.clientX;
+    lastY = e.clientY;
+    addTrailPoint(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', e => {
+    isDragging = false;
+    if (Date.now() - tapTime < 240) {
+      spawnHearts(e.clientX, e.clientY);
+    }
+  });
+
+  function easeOutQuart(t) {
+    return 1 - Math.pow(1 - t, 4);
+  }
+
+  function project(x, y, z, cx, cy) {
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    let y1 = y * cosX - z * sinX;
+    let z1 = y * sinX + z * cosX;
+
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    let x2 = x * cosY + z1 * sinY;
+    let z2 = -x * sinY + z1 * cosY;
+
+    const fov = 580;
+    const scale = fov / (fov + z2 + 280);
+    return {
+      x: cx + x2 * scale,
+      y: cy + y1 * scale,
+      z: z2,
+      scale
+    };
+  }
+
+  let lastTime = performance.now();
+
+  function render(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const cx = width / 2;
+    const cy = height * 0.63;
+    const breathe = 1 + Math.sin(now * 0.0015) * 0.02 * bloom;
+    const scaleBase = (Math.min(width, height) / 410) * breathe;
+
+    const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 205 * scaleBase);
+    aura.addColorStop(0, "rgba(255, 180, 110, 0.24)");
+    aura.addColorStop(0.5, "rgba(210, 45, 120, 0.14)");
+    aura.addColorStop(1, "rgba(20, 10, 40, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, width, height);
+
+    sparks.forEach(s => {
+      s.y += s.vy * dt;
+      s.phase += dt * 1.5;
+      if (s.y > height + 10) { s.y = -10; s.x = Math.random() * width; }
+      const sx = s.x + Math.sin(s.phase) * 14;
+      const alpha = 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(s.phase * 1.4));
+
+      ctx.beginPath();
+      ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = s.gold
+        ? `rgba(255, 220, 130, ${alpha})`
+        : `rgba(215, 240, 255, ${alpha})`;
+      ctx.fill();
+    });
+
+    bloom += (1 - bloom) * (1 - Math.exp(-0.55 * dt * 2.2));
+    if (!isDragging) rotY += 0.16 * dt;
+
+    const b = easeOutQuart(bloom);
+
+    const tiers = [
+      { count: 5,  len: 78,  w: 56,  tilt: 0.34, colorBase: "#5c0a28", colorMid: "#c92a63", colorTip: "#ffd8a8" },
+      { count: 7,  len: 116, w: 80,  tilt: 0.62, colorBase: "#4a0822", colorMid: "#b82058", colorTip: "#ff9ebb" },
+      { count: 9,  len: 152, w: 102, tilt: 0.90, colorBase: "#3b061c", colorMid: "#9e194b", colorTip: "#ffc299" },
+      { count: 11, len: 182, w: 118, tilt: 1.18, colorBase: "#2b0414", colorMid: "#82123d", colorTip: "#ff8fb1" }
+    ];
+
+    for (let tIdx = tiers.length - 1; tIdx >= 0; tIdx--) {
+      const tier = tiers[tIdx];
+      const L = tier.len * scaleBase * (0.35 + 0.65 * b);
+      const W = tier.w * scaleBase * (0.35 + 0.65 * b);
+      const tilt = 0.15 + (tier.tilt - 0.15) * b;
+
+      const tierPetals = [];
+
+      for (let i = 0; i < tier.count; i++) {
+        const phi = (i / tier.count) * Math.PI * 2 + tIdx * 0.48;
+        const steps = 16;
+        const left = [];
+        const right = [];
+
+        for (let s = 0; s <= steps; s++) {
+          const u = s / steps;
+          const r = L * u;
+          const roundedProfile = Math.sin(Math.pow(u, 0.52) * Math.PI) * (0.65 + 0.45 * Math.sin(u * Math.PI * 0.5));
+          const halfW = W * 0.5 * roundedProfile;
+
+          const cup = Math.sin(u * Math.PI) * 22 * scaleBase * (1 - b * 0.35);
+          const y = -r * Math.cos(tilt) - cup;
+          const horiz = r * Math.sin(tilt);
+
+          const x0 = horiz * Math.cos(phi);
+          const z0 = horiz * Math.sin(phi);
+
+          const px = -Math.sin(phi) * halfW;
+          const pz = Math.cos(phi) * halfW;
+          const py = -roundedProfile * 8 * scaleBase;
+
+          left.push(project(x0 + px, y + py, z0 + pz, cx, cy));
+          right.push(project(x0 - px, y + py, z0 - pz, cx, cy));
+        }
+
+        const tipZ = left[left.length - 1].z;
+        tierPetals.push({ left, right, tipZ });
+      }
+
+      tierPetals.sort((a, b) => b.tipZ - a.tipZ);
+
+      tierPetals.forEach(({ left, right }) => {
+        ctx.beginPath();
+        ctx.moveTo(left[0].x, left[0].y);
+        for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+        for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+        ctx.closePath();
+
+        const base = left[0];
+        const tip = left[left.length - 1];
+        const grad = ctx.createLinearGradient(base.x, base.y, tip.x, tip.y);
+        grad.addColorStop(0, tier.colorBase);
+        grad.addColorStop(0.58, tier.colorMid);
+        grad.addColorStop(1, tier.colorTip);
+
+        ctx.shadowColor = "rgba(8, 0, 14, 0.6)";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = "rgba(255, 225, 195, 0.52)";
+        ctx.stroke();
+      });
+    }
+
+    const center = project(0, -14 * scaleBase, 0, cx, cy);
+    const core = ctx.createRadialGradient(center.x, center.y, 1, center.x, center.y, 24 * scaleBase);
+    core.addColorStop(0, "rgba(255, 250, 210, 1)");
+    core.addColorStop(0.45, "rgba(255, 190, 110, 0.85)");
+    core.addColorStop(1, "rgba(200, 40, 90, 0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, 24 * scaleBase, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Светящийся след за пальцем (линия + искорки + сердечки)
+    if (trail.length > 1) {
+      for (let i = 1; i < trail.length; i++) {
+        const p0 = trail[i - 1];
+        const p1 = trail[i];
+        const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        if (dist < 80) {
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(255, 215, 155, ${p1.alpha * 0.45})`;
+          ctx.lineWidth = p1.r * 1.1;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (let i = trail.length - 1; i >= 0; i--) {
+      const t = trail[i];
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+      t.alpha -= dt * 1.35;
+      if (t.alpha <= 0) {
+        trail.splice(i, 1);
+      } else if (t.isHeart) {
+        drawHeart(t.x, t.y, t.r * 3.2, t.alpha);
+      } else {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 235, 175, ${t.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    // Взлетающие сердечки при касании
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i];
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.alpha -= dt * 0.7;
+      if (h.alpha <= 0) {
+        hearts.splice(i, 1);
+      } else {
+        drawHeart(h.x, h.y, h.size, h.alpha);
+      }
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>
